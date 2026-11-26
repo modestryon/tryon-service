@@ -1239,7 +1239,10 @@ function playScan(photo,res,part=1){
     const q=await scanPoints(); const tris=q?delaunay(q):[];
     const li=[...document.querySelectorAll("#scan li")], h2=document.getElementById("scanh");
     const S0=SEASONS[res.season];
-    if(window.KBFLOW&&part===1){ kb.sw=0; if(!window.KBCLEAN){ try{ const ci=await layer("img/loop-model-clean.jpg"), cc=document.createElement("canvas"); cc.width=FW; cc.height=FH; const o=st.photo; st.photo=ci; drawPhoto(cc.getContext("2d")); st.photo=o; window.KBCLEAN=cc; window.KBCLEANIMG=ci; }catch(_){} } }
+    // service: every photo gets the micro-dot K-beauty read; only the prepared sample (which has a cleaned twin) shows the reflection sweep
+    if(window.SERVICE&&part===1){ window.KBFLOW=1; window.KBSWEEP=st.sample?1:0; window.SCAN_D=st.sample?[[1,11500],[3600],[4200]]:[[1,7600],[3600],[4200]]; }
+    if(window.KBFLOW&&part===1) kb.m=null;   // measure this photo, not a previous one
+    if(window.KBFLOW&&part===1&&window.KBSWEEP!==0){ kb.sw=0; if(!window.KBCLEAN){ try{ const ci=await layer("img/loop-model-clean.jpg"), cc=document.createElement("canvas"); cc.width=FW; cc.height=FH; const o=st.photo; st.photo=ci; drawPhoto(cc.getContext("2d")); st.photo=o; window.KBCLEAN=cc; window.KBCLEANIMG=ci; }catch(_){} } }
     const heads=["Reading your face","Reading your skin tone","Finding your season",S0.name,"Reading your face shape",`${res.face} face`];
     // part 1: mesh · skin · color   part 2: face shape
     const PH = [[0,1],[2],[3]][part-1];
@@ -1377,15 +1380,16 @@ function playScan(photo,res,part=1){
     // film flow: the photo comes in with the scarf's colour on the edge of the face; a sweep takes it out,
     // then the K-beauty engine reads the clean skin
     function kb(k){
-      const seg=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a))), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, CL=window.KBCLEAN;
+      const SWP=window.KBSWEEP!==0; if(!SWP) k=0.36+k*0.64;   // no sweep: the read starts at once
+      const seg=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a))), ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, CL=SWP?window.KBCLEAN:null;
       if(!kb.m){ const mk=document.createElement("canvas"); mk.width=FW; mk.height=FH; const mg=mk.getContext("2d",{willReadFrequently:true}); mg.beginPath(); FO.forEach((p,i)=>{ const x=fcx+(p.x-fcx)*1.2, y=fcy+(p.y-fcy)*1.2; i?mg.lineTo(x,y):mg.moveTo(x,y); }); mg.closePath(); mg.fill();
         const md=mg.getImageData(0,0,FW,FH), pd=pc.getImageData(0,0,FW,FH).data, sk=i=>{ const l=0.3*pd[i]+0.59*pd[i+1]+0.11*pd[i+2]; return l>118 && pd[i]>pd[i+2]+12 && pd[i+1]>pd[i]*0.6; };
         for(let i=0;i<pd.length;i+=4){ if(!sk(i)) md.data[i+3]=0; } mg.putImageData(md,0,0);
         // sample grid over bare skin, and the ring of skin that touches the scarf
         const cd=(CL||photo).getContext("2d",{willReadFrequently:true}).getImageData(0,0,FW,FH).data, A=(x,y)=>x<0||y<0||x>=FW||y>=FH?0:md.data[(y*FW+x)*4+3];
         const mouth=q?q[62]:{x:fcx,y:fcy+face.h*0.28}, Z=[["FOREHEAD",samples[0]],["L CHEEK",samples[1]],["R CHEEK",samples[2]],["NOSE",q?q[30]:{x:fcx,y:fcy}],["CHIN",q?{x:q[8].x,y:(q[8].y+q[57].y)/2}:{x:fcx,y:fcy+face.h*0.4}]];
-        const P=[]; let row=0; for(let y=Math.round(fcy-face.h*0.75); y<fcy+face.h*0.7; y+=19, row++) for(let x=Math.round(fcx-face.w)+(row%2?9:0); x<fcx+face.w; x+=19){
-          if(A(x,y)<200||A(x-7,y)<200||A(x+7,y)<200||A(x,y+7)<200) continue; const i=(y*FW+x)*4, l=0.3*cd[i]+0.59*cd[i+1]+0.11*cd[i+2]; if(l<150||Math.hypot(x-mouth.x,(y-mouth.y)*1.6)<40) continue;
+        const P=[]; let row=0; for(let y=Math.round(fcy-face.h*0.75); y<fcy+face.h*0.7; y+=10, row++) for(let x=Math.round(fcx-face.w)+(row%2?5:0); x<fcx+face.w; x+=10){
+          if(A(x,y)<200||A(x-5,y)<200||A(x+5,y)<200||A(x,y+5)<200) continue; const i=(y*FW+x)*4, l=0.3*cd[i]+0.59*cd[i+1]+0.11*cd[i+2]; if(l<150||Math.hypot(x-mouth.x,(y-mouth.y)*1.6)<40) continue;
           let z=0,bd=1e9; Z.forEach(([n,c],j)=>{ const dd=Math.hypot(x-c.x,y-c.y); if(dd<bd){bd=dd;z=j;} }); P.push({x,y,c:[cd[i],cd[i+1],cd[i+2]],z}); }
         kb.P=P; kb.Z=Z.map(([n,c],j)=>{ const ps=P.filter(p=>p.z===j), m=[0,1,2].map(t=>Math.round(ps.reduce((s,p)=>s+p.c[t],0)/Math.max(1,ps.length))); return {n,c,m,hex:"#"+m.map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase(),cnt:ps.length}; });
         const E=[]; for(let y=Math.round(fcy-face.h*0.8); y<fcy+face.h*0.75; y+=7) for(const dir of [-1,1]){ let x=Math.round(fcx); while(x>0&&x<FW&&A(x,y)>128) x+=dir*2; if(Math.abs(x-fcx)>20) E.push({x:x-dir*6,y,dir,r:(Math.sin(y*12.9898)*43758.5453)%1}); } kb.E=E;
@@ -1403,31 +1407,45 @@ function playScan(photo,res,part=1){
           kb.E.forEach(p=>{ if(Math.abs(p.y-sy)<5){ g.fillStyle="#fff"; g.beginPath(); g.arc(p.x,sy,5,0,Math.PI*2); g.fill(); } });
           pill(FW-18,Math.max(40,Math.min(FH-40,sy-28)),"AFTER",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10,bg:LM}); pill(FW-18,Math.max(74,Math.min(FH-10,sy+28)),"BEFORE",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10}); } }
       if(c>0){ lg.globalCompositeOperation="source-over"; lg.clearRect(0,0,FW,FH); lg.fillStyle=`rgba(24,24,20,${0.56*c})`; lg.fillRect(0,0,FW,FH); lg.globalCompositeOperation="destination-out"; lg.drawImage(kb.m,0,0); g.drawImage(kb.l,0,0); }
-      if(d<=0){ if(b>0) pill(18,38,b<1?`Removing hijab reflection  ${Math.round(b*100)}%`:"Hijab reflection removed",{font:"600 20px Outfit, Arial",align:"left",h:44,pad:16,bg:b>=1?LM:"rgba(255,255,255,.96)"}); }
+      if(d<=0){ if(b>0&&SWP) pill(18,38,b<1?`Removing hijab reflection  ${Math.round(b*100)}%`:"Hijab reflection removed",{font:"600 20px Outfit, Arial",align:"left",h:44,pad:16,bg:b>=1?LM:"rgba(255,255,255,.96)"}); }
       else { // 2 — the engine: banner in the empty strip above the scarf, a dense sample grid, five zones, then the reading
         const a=Math.min(1,d*6), run=Math.min(1,d/0.78), H=62, P=kb.P, Zs=kb.Z, top=P.length?P[0].y:0, bot=P.length?P[P.length-1].y:1, scanY=top-8+(bot-top+16)*Math.min(1,d/0.55), shown=P.filter(p=>p.y<=scanY).length;
         g.globalAlpha=a; g.fillStyle="#161614"; g.fillRect(0,0,FW,H);
         g.fillStyle=LM; g.font="700 17px Outfit, Arial"; try{ g.letterSpacing="2px"; }catch(_){} g.fillText("K-BEAUTY PRECISION SKIN ANALYSIS ENGINE",18,29); try{ g.letterSpacing="0px"; }catch(_){}
         g.font="500 14px 'IBM Plex Mono', monospace"; g.fillStyle="#fff"; g.fillText(run<1?`SAMPLING ${String(shown).padStart(2,"0")}/${P.length} POINTS · ${Zs.length} ZONES`:`${P.length} POINTS · ${Zs.length} ZONES · DONE`,18,50);
         g.textAlign="right"; g.fillText(`${String(Math.round(run*100)).padStart(2,"0")}%`,FW-18,50); g.textAlign="left"; g.fillStyle="rgba(255,255,255,.2)"; g.fillRect(0,H-3,FW,3); g.fillStyle=LM; g.fillRect(0,H-3,FW*run,3); g.globalAlpha=1;
-        P.forEach(p=>{ if(p.y>scanY) return; const fresh=scanY-p.y<26&&d<0.55; g.fillStyle=`rgb(${p.c.join(",")})`; g.beginPath(); g.arc(p.x,p.y,fresh?5.5:4.2,0,Math.PI*2); g.fill(); g.strokeStyle=fresh?LM:"rgba(255,255,255,.9)"; g.lineWidth=fresh?2.2:1.3; g.stroke(); });
-        if(d<0.55){ g.save(); g.shadowColor=LM; g.shadowBlur=12; g.fillStyle=LM; g.fillRect(fL.x-14,scanY,(fR.x-fL.x)+28,2); g.restore(); }
-        // zone read-outs sit in the margins beside the scarf, with a leader to their zone
-        const slots=[[10,Zs[0].c.y-36],[10,Zs[1].c.y-6],[FW-162,Zs[2].c.y-6],[FW-162,Zs[0].c.y-36],[10,Zs[4].c.y+24]];
-        Zs.forEach((z,j)=>{ const za=seg(0.52+j*0.045,0.60+j*0.045); const zz=Math.max(0,Math.min(1,(d-(0.34+j*0.07))/0.10)); if(!zz) return; const [x,y]=slots[j], w=152, h=50, left=x<FW/2;
-          g.globalAlpha=zz; g.strokeStyle="rgba(255,255,255,.85)"; g.lineWidth=1.2; g.beginPath(); g.moveTo(left?x+w:x,y+h/2); g.lineTo(z.c.x,z.c.y); g.stroke(); g.fillStyle=LM; g.beginPath(); g.arc(z.c.x,z.c.y,4,0,Math.PI*2); g.fill();
-          g.fillStyle="rgba(255,255,255,.96)"; roundRect(g,x,y,w,h,11); g.fill(); g.fillStyle=`rgb(${z.m.join(",")})`; roundRect(g,x+8,y+8,34,34,8); g.fill();
-          g.fillStyle="#6A6862"; g.font="500 12px 'IBM Plex Mono', monospace"; g.fillText(`${z.n} · ${z.cnt}`,x+50,y+20); g.fillStyle="#161614"; g.font="500 17px 'IBM Plex Mono', monospace"; g.fillText(z.hex,x+50,y+40); g.globalAlpha=1; });
-        if(e>0){ const ee=ease(e), x0=20, w=FW-40, h=178, y0=FH-20-h+ (1-ee)*24, lab=toLab(res.skin), hx="#"+res.skin.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase();
-          g.globalAlpha=ee; g.fillStyle="rgba(255,255,255,.97)"; roundRect(g,x0,y0,w,h,20); g.fill();
-          g.fillStyle=`rgb(${res.skin.map(Math.round).join(",")})`; roundRect(g,x0+18,y0+16,62,62,12); g.fill(); g.strokeStyle="#161614"; g.lineWidth=2; roundRect(g,x0+18,y0+16,62,62,12); g.stroke();
-          g.fillStyle="#6A6862"; g.font="500 14px 'IBM Plex Mono', monospace"; g.fillText("TRUE SKIN TONE",x0+96,y0+36); g.fillStyle="#161614"; g.font="600 27px Outfit, Arial"; g.fillText(hx,x0+96,y0+68);
-          g.textAlign="right"; g.fillStyle="#6A6862"; g.font="500 14px 'IBM Plex Mono', monospace"; g.fillText("CIELAB",x0+w-18,y0+36); g.fillStyle="#161614"; g.font="500 17px 'IBM Plex Mono', monospace"; g.fillText(`L* ${lab[0].toFixed(1)}  a* ${lab[1].toFixed(1)}  b* ${lab[2].toFixed(1)}`,x0+w-18,y0+66); g.textAlign="left";
-          g.strokeStyle="#E6E3DC"; g.lineWidth=1.5; g.beginPath(); g.moveTo(x0+18,y0+94); g.lineTo(x0+w-18,y0+94); g.stroke();
-          g.fillStyle="#6A6862"; g.font="500 14px 'IBM Plex Mono', monospace"; g.fillText("TRUE UNDERTONE",x0+18,y0+118); g.textAlign="right"; g.fillStyle="#161614"; g.font="700 22px Outfit, Arial"; g.fillText(res.undertone.charAt(0).toUpperCase()+res.undertone.slice(1),x0+w-18,y0+120); g.textAlign="left";
-          const bx0=x0+18, bx1=x0+w-18, by=y0+136, gr=g.createLinearGradient(bx0,0,bx1,0); gr.addColorStop(0,"#E8B4BF"); gr.addColorStop(.5,"#E9CDB8"); gr.addColorStop(1,"#E5BE7E"); g.fillStyle=gr; roundRect(g,bx0,by,bx1-bx0,12,6); g.fill();
-          const mx=bx0+(bx1-bx0)*(0.5+(warmT-0.5)*ee); g.fillStyle="#161614"; g.beginPath(); g.arc(mx,by+6,12,0,Math.PI*2); g.fill(); g.fillStyle=`rgb(${res.skin.map(Math.round).join(",")})`; g.beginPath(); g.arc(mx,by+6,8,0,Math.PI*2); g.fill();
-          g.fillStyle="#6A6862"; g.font="500 12px 'IBM Plex Mono', monospace"; g.fillText("COOL",bx0,by+32); g.textAlign="center"; g.fillText("NEUTRAL",(bx0+bx1)/2,by+32); g.textAlign="right"; g.fillText("WARM",bx1,by+32); g.textAlign="left"; g.globalAlpha=1; } }
+        // micro-dot read: every sampled point is a 1.5px dot, the face contour and landmarks are hairlines, nothing round and large
+        { const fade=1-0.55*Math.max(0,Math.min(1,(d-0.6)/0.2));
+          g.save(); g.globalAlpha=0.9*a; g.strokeStyle="rgba(220,242,90,.9)"; g.lineWidth=1.4; g.setLineDash([3,4]); g.beginPath(); FO.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)); g.closePath(); g.stroke(); g.setLineDash([]); g.restore();
+          if(q){ g.fillStyle="rgba(220,242,90,.95)"; const nq=Math.floor(48*Math.min(1,d*4)); for(let i=17;i<Math.min(nq,48);i++){ g.beginPath(); g.arc(q[i].x,q[i].y,1.7,0,Math.PI*2); g.fill(); } }
+          P.forEach(p=>{ if(p.y>scanY) return; const fresh=scanY-p.y<14&&d<0.55; g.fillStyle=fresh?LM:`rgba(255,255,255,${0.78*fade})`; g.beginPath(); g.arc(p.x,p.y,fresh?1.9:1.35,0,Math.PI*2); g.fill(); }); }
+        if(d<0.55){ g.save(); g.shadowColor=LM; g.shadowBlur=10; g.fillStyle=LM; g.fillRect(fL.x-14,scanY,(fR.x-fL.x)+28,1.5); g.restore(); }
+        // zone read-outs: small tags in the margins, a hairline to a 2px point in the zone
+        const slots=[[12,Zs[0].c.y-34],[12,Zs[1].c.y-4],[FW-144,Zs[2].c.y-4],[FW-144,Zs[0].c.y-34],[12,Zs[4].c.y+26]];
+        Zs.forEach((z,j)=>{ const zz=Math.max(0,Math.min(1,(d-(0.34+j*0.07))/0.10)); if(!zz) return; const [x,y]=slots[j], w=132, h=40, left=x<FW/2;
+          g.globalAlpha=zz; g.strokeStyle="rgba(255,255,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(left?x+w:x,y+h/2); g.lineTo(z.c.x,z.c.y); g.stroke(); g.fillStyle=LM; g.beginPath(); g.arc(z.c.x,z.c.y,2.4,0,Math.PI*2); g.fill();
+          g.fillStyle="rgba(255,255,255,.96)"; roundRect(g,x,y,w,h,9); g.fill(); g.fillStyle=`rgb(${z.m.join(",")})`; roundRect(g,x+7,y+7,26,26,6); g.fill();
+          g.fillStyle="#6A6862"; g.font="500 11px 'IBM Plex Mono', monospace"; g.fillText(`${z.n} · ${z.cnt}`,x+41,y+16); g.fillStyle="#161614"; g.font="500 15px 'IBM Plex Mono', monospace"; g.fillText(z.hex,x+41,y+33); g.globalAlpha=1; });
+        if(e>0){ const ee=ease(e), x0=18, w=FW-36, h=216, y0=FH-18-h+(1-ee)*24, lab=toLab(res.skin), hx="#"+res.skin.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase(), SK=`rgb(${res.skin.map(Math.round).join(",")})`;
+          const L=lab[0], sh=L>=75?["13","Fair"]:L>=72?["17","Light"]:L>=69?["21","Light"]:L>=65?["23","Medium"]:L>=61?["25","Medium"]:L>=55?["27","Tan"]:["29+","Deep"];
+          const mono=(t,x,y,sz=12,c="#6A6862",al="left")=>{ g.textAlign=al; g.fillStyle=c; g.font=`500 ${sz}px 'IBM Plex Mono', monospace`; g.fillText(t,x,y); g.textAlign="left"; };
+          g.globalAlpha=ee; g.fillStyle="rgba(255,255,255,.97)"; roundRect(g,x0,y0,w,h,18); g.fill();
+          // 1 — the colour itself
+          g.fillStyle=SK; roundRect(g,x0+16,y0+14,44,44,10); g.fill(); g.strokeStyle="rgba(22,22,20,.18)"; g.lineWidth=1; roundRect(g,x0+16,y0+14,44,44,10); g.stroke();
+          mono(SWP?"TRUE SKIN TONE · REFLECTION-FREE":"SKIN TONE",x0+72,y0+30); g.fillStyle="#161614"; g.font="600 24px Outfit, Arial"; g.fillText(hx,x0+72,y0+55);
+          mono("K-BEAUTY SHADE",x0+w-16,y0+30,12,"#6A6862","right"); g.textAlign="right"; g.fillStyle="#161614"; g.font="700 22px Outfit, Arial"; g.fillText(`No.${sh[0]} · ${sh[1]}`,x0+w-16,y0+55); g.textAlign="left";
+          g.strokeStyle="#E6E3DC"; g.lineWidth=1; g.beginPath(); g.moveTo(x0+16,y0+70); g.lineTo(x0+w-16,y0+70); g.stroke();
+          // 2 — the three readings behind it (CIELAB), each on a thin bar
+          [["BRIGHTNESS","L*",L,0,100,"#3B3A36","#F4EFEA"],["REDNESS","a*",lab[1],0,30,"#F1E6E2","#C9686E"],["YELLOWNESS","b*",lab[2],0,40,"#F1EEE4","#D3A541"]].forEach(([n,u,v,lo,hi,c0,c1],i)=>{
+            const yy=y0+92+i*24, bx=x0+150, bw=w-150-86, t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*ee;
+            mono(n,x0+16,yy+4,12); const gr=g.createLinearGradient(bx,0,bx+bw,0); gr.addColorStop(0,c0); gr.addColorStop(1,c1); g.fillStyle=gr; roundRect(g,bx,yy-3,bw,6,3); g.fill();
+            g.fillStyle="#161614"; g.fillRect(bx+bw*t-1,yy-7,2,14); mono(`${u} ${v.toFixed(1)}`,x0+w-16,yy+4,13,"#161614","right"); });
+          g.strokeStyle="#E6E3DC"; g.beginPath(); g.moveTo(x0+16,y0+158); g.lineTo(x0+w-16,y0+158); g.stroke();
+          // 3 — undertone
+          mono("TRUE UNDERTONE",x0+16,y0+180,12); g.textAlign="right"; g.fillStyle="#161614"; g.font="700 18px Outfit, Arial"; g.fillText(res.undertone.charAt(0).toUpperCase()+res.undertone.slice(1),x0+w-16,y0+182); g.textAlign="left";
+          const bx0=x0+150, bx1=x0+w-110, by=y0+196, gr=g.createLinearGradient(bx0,0,bx1,0); gr.addColorStop(0,"#E8B4BF"); gr.addColorStop(.5,"#E9CDB8"); gr.addColorStop(1,"#E5BE7E"); g.fillStyle=gr; roundRect(g,bx0,by-3,bx1-bx0,6,3); g.fill();
+          const mx=bx0+(bx1-bx0)*(0.5+(warmT-0.5)*ee); g.fillStyle="#161614"; g.fillRect(mx-1,by-7,2,14);
+          mono("COOL",bx0,by-10,10); mono("NEUTRAL",(bx0+bx1)/2,by-10,10,"#6A6862","center"); mono("WARM",bx1,by-10,10,"#6A6862","right"); g.globalAlpha=1; } }
       return k>=0.05&&k<0.36 ? "Removing hijab reflection" : k>=0.40 ? "K-beauty skin analysis" : "Reading your skin tone";
     }
     // face shape: the face area is outlined first, then measured
@@ -1667,7 +1685,7 @@ html.loopmode .slotanim .sclip img{animation:printonce 1.7s cubic-bezier(.3,.7,.
       camOn=true; const f=document.getElementById("camframe"); if(f){ f.classList.remove("hasSample"); const im=f.querySelector(".loopshot"); if(im) im.remove(); } realCam(); },true);
     setInterval(()=>{
       if(screen!=="photo") camOn=false;
-      if(screen==="photo" && !camOn){ const f=document.getElementById("camframe"); if(f && !f.querySelector(".loopshot")){ const im=new Image(); im.className="loopshot"; im.src="img/loop-model.jpg"; im.alt="Sample model"; f.appendChild(im); f.classList.add("hasSample"); } }
+      if(screen==="photo" && !camOn){ const f=document.getElementById("camframe"); if(f && !f.querySelector(".loopshot")){ const im=new Image(); im.className="loopshot"; im.src=(window.LOOPMODEL&&LOOPMODEL.src)||"img/loop-model.jpg"; im.alt="Sample model"; f.appendChild(im); f.classList.add("hasSample"); } }
       if(screen==="tryon"){ const c=document.getElementById("stage"), l=document.querySelector(".try .lockup"); if(c&&l) l.style.setProperty("--pw",c.getBoundingClientRect().width+"px"); }
     },120);
     // intro: the same motion as the iPad film (Find Your Best Hijab, switch turns on, MODEST / TRY / ON)
@@ -1696,6 +1714,7 @@ html.loopmode .slotanim .sclip img{animation:printonce 1.7s cubic-bezier(.3,.7,.
   window.LOOPSHOT={}; if(!SERVICE) for(let i=1;i<=5;i++) LOOPSHOT["bw-02-"+i]="img/loop-bw-02-"+i+".jpg";
   // the demo runs on its own prepared model, start to finish
   window.LOOPMODEL={src:"img/loop-model.jpg",head:[86,221,583],fit:{"T":{"s":0.7678012601836263,"r":-0.0030185854574687077,"x":322.05333695271577,"y":404.7259014923811},"M":{"forehead":241.3693574361191,"cheek":293.6475468851546,"jaw":239.32987918117576,"chinW":151.83560971647756,"length":432.0145126891623,"lw":1.4712008231355085,"jawR":0.8150242755979077,"foreR":0.821969602662877,"chinR":0.5170675230461244},"pts":[{"x":247.28,"y":338.79},{"x":250.44,"y":380.07},{"x":257.77,"y":419.69},{"x":265.08,"y":453.01},{"x":277.35,"y":490.53},{"x":297.19,"y":519.72},{"x":320.89,"y":540.5},{"x":351.86,"y":561.7},{"x":397.36,"y":574.59},{"x":443.06,"y":561.61},{"x":472.72,"y":541.59},{"x":496.75,"y":522.74},{"x":516.67,"y":493.06},{"x":530.61,"y":456.15},{"x":537.73,"y":421.05},{"x":544.08,"y":382.75},{"x":546.85,"y":342.04},{"x":277.36,"y":303.98},{"x":294.29,"y":290.08},{"x":317.4,"y":287.27},{"x":338.98,"y":290.88},{"x":358.47,"y":299.23},{"x":438.58,"y":298.48},{"x":457.29,"y":290.72},{"x":478.1,"y":285.89},{"x":502.41,"y":288.41},{"x":518.73,"y":302.63},{"x":398.65,"y":345.94},{"x":398.2,"y":373.96},{"x":398.18,"y":400.1},{"x":397.79,"y":423.38},{"x":374.69,"y":437.48},{"x":384.65,"y":441.47},{"x":397.88,"y":443.89},{"x":410.89,"y":440.39},{"x":421.47,"y":438.27},{"x":305.8,"y":337.72},{"x":319.11,"y":331},{"x":338.8,"y":331.49},{"x":356.57,"y":342.91},{"x":340.88,"y":349.42},{"x":320.02,"y":347.14},{"x":438.45,"y":343.44},{"x":456.32,"y":331.12},{"x":476.85,"y":330.5},{"x":489.92,"y":340.21},{"x":475.9,"y":348.79},{"x":455.07,"y":348.08},{"x":347.67,"y":484.08},{"x":364.95,"y":475.48},{"x":385.78,"y":469.55},{"x":397.29,"y":471.6},{"x":408.42,"y":468.6},{"x":430.56,"y":477.72},{"x":448.65,"y":485.92},{"x":429.96,"y":499.71},{"x":414.6,"y":508.43},{"x":396.73,"y":510.84},{"x":381.02,"y":508.49},{"x":364.56,"y":500.52},{"x":351.06,"y":484.52},{"x":381.84,"y":482.75},{"x":397.44,"y":483.22},{"x":412.08,"y":483.62},{"x":443.72,"y":485.14},{"x":412.73,"y":489.85},{"x":397.45,"y":491.13},{"x":382.39,"y":490.25}]}};
+  if(SERVICE) LOOPMODEL.src="img/loop-model-edge.jpg";   // service sample: burgundy hijab, its colour reflected on the edge of the face
   if(KIOSK) return;
   const SWAP={"img/why-1.webp":"img/loop-why-1.webp","img/why-2.webp":"img/loop-why-2.webp","img/film-1.jpg":"img/loop-bw-02-1.jpg","img/film-2.jpg":"img/loop-bw-02-2.jpg","img/film-3.jpg":"img/loop-bw-02-3.jpg","img/film-4.jpg":"img/loop-bw-02-4.jpg","img/film-strip.jpg":"img/loop-strip.jpg"};
   const swapImgs=()=>document.querySelectorAll("#view img").forEach(im=>{ const k=im.getAttribute("src"); if(SWAP[k]) im.setAttribute("src",SWAP[k]); });
