@@ -1240,8 +1240,8 @@ function playScan(photo,res,part=1){
     const li=[...document.querySelectorAll("#scan li")], h2=document.getElementById("scanh");
     const S0=SEASONS[res.season];
     // service: every photo gets the micro-dot K-beauty read; only the prepared sample (which has a cleaned twin) shows the reflection sweep
-    if(window.SERVICE&&part===1){ window.KBFLOW=1; window.KBSWEEP=st.sample?1:0; window.SCAN_D=st.sample?[[1,11500],[3600],[4200]]:[[1,7600],[3600],[4200]]; }
-    if(window.KBFLOW&&part===1) kb.m=null;   // measure this photo, not a previous one
+    if(window.SERVICE&&part===1){ window.KBFLOW=1; window.KBSWEEP=st.sample?1:0; window.SCAN_D=st.sample?[[1,13000],[3600],[4200]]:[[1,8600],[3600],[4200]]; }
+    if(window.KBFLOW&&part===1){ kb.m=null; kb.C=null; kb.fo=null; }   // measure this photo, not a previous one
     if(window.KBFLOW&&part===1&&window.KBSWEEP!==0){ kb.sw=0; if(!window.KBCLEAN){ try{ const ci=await layer("img/loop-model-clean.jpg"), cc=document.createElement("canvas"); cc.width=FW; cc.height=FH; const o=st.photo; st.photo=ci; drawPhoto(cc.getContext("2d")); st.photo=o; window.KBCLEAN=cc; window.KBCLEANIMG=ci; }catch(_){} } }
     const heads=["Reading your face","Reading your skin tone","Finding your season",S0.name,"Reading your face shape",`${res.face} face`];
     // part 1: mesh · skin · color   part 2: face shape
@@ -1406,46 +1406,64 @@ function playScan(photo,res,part=1){
           g.save(); g.shadowColor=LM; g.shadowBlur=24; g.fillStyle=LM; g.fillRect(0,sy-3,FW,6); g.restore();
           kb.E.forEach(p=>{ if(Math.abs(p.y-sy)<5){ g.fillStyle="#fff"; g.beginPath(); g.arc(p.x,sy,5,0,Math.PI*2); g.fill(); } });
           pill(FW-18,Math.max(40,Math.min(FH-40,sy-28)),"AFTER",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10,bg:LM}); pill(FW-18,Math.max(74,Math.min(FH-10,sy+28)),"BEFORE",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10}); } }
-      if(c>0){ lg.globalCompositeOperation="source-over"; lg.clearRect(0,0,FW,FH); lg.fillStyle=`rgba(24,24,20,${0.56*c})`; lg.fillRect(0,0,FW,FH); lg.globalCompositeOperation="destination-out"; lg.drawImage(kb.m,0,0); g.drawImage(kb.l,0,0); }
+      if(c>0){ lg.globalCompositeOperation="source-over"; lg.clearRect(0,0,FW,FH); lg.fillStyle=window.KBSTYLE==="dark"?`rgba(24,24,20,${0.6*c})`:`rgba(246,245,242,${0.72*c})`; lg.fillRect(0,0,FW,FH); lg.globalCompositeOperation="destination-out"; if(!kb.fo){ const fo=document.createElement("canvas"); fo.width=FW; fo.height=FH; const fg=fo.getContext("2d"); fg.filter="blur(6px)"; fg.beginPath(); FO.forEach((p,i)=>{ const x=fcx+(p.x-fcx)*1.03, y=fcy+(p.y-fcy)*1.03; i?fg.lineTo(x,y):fg.moveTo(x,y); }); fg.closePath(); fg.fill(); kb.fo=fo; } lg.drawImage(kb.fo,0,0); g.drawImage(kb.l,0,0); }
       if(d<=0){ if(b>0&&SWP) pill(18,38,b<1?`Removing hijab reflection  ${Math.round(b*100)}%`:"Hijab reflection removed",{font:"600 20px Outfit, Arial",align:"left",h:44,pad:16,bg:b>=1?LM:"rgba(255,255,255,.96)"}); }
-      else { // 2 — the engine: banner in the empty strip above the scarf, a dense sample grid, five zones, then the reading
-        const a=Math.min(1,d*6), run=Math.min(1,d/0.78), H=62, P=kb.P, Zs=kb.Z, top=P.length?P[0].y:0, bot=P.length?P[P.length-1].y:1, scanY=top-8+(bot-top+16)*Math.min(1,d/0.55), shown=P.filter(p=>p.y<=scanY).length;
-        g.globalAlpha=a; g.fillStyle="#161614"; g.fillRect(0,0,FW,H);
-        g.fillStyle=LM; g.font="700 17px Outfit, Arial"; try{ g.letterSpacing="2px"; }catch(_){} g.fillText("K-BEAUTY PRECISION SKIN ANALYSIS ENGINE",18,29); try{ g.letterSpacing="0px"; }catch(_){}
-        g.font="500 14px 'IBM Plex Mono', monospace"; g.fillStyle="#fff"; g.fillText(run<1?`SAMPLING ${String(shown).padStart(2,"0")}/${P.length} POINTS · ${Zs.length} ZONES`:`${P.length} POINTS · ${Zs.length} ZONES · DONE`,18,50);
-        g.textAlign="right"; g.fillText(`${String(Math.round(run*100)).padStart(2,"0")}%`,FW-18,50); g.textAlign="left"; g.fillStyle="rgba(255,255,255,.2)"; g.fillRect(0,H-3,FW,3); g.fillStyle=LM; g.fillRect(0,H-3,FW*run,3); g.globalAlpha=1;
-        // micro-dot read: every sampled point is a 1.5px dot, the face contour and landmarks are hairlines, nothing round and large
-        { const fade=1-0.55*Math.max(0,Math.min(1,(d-0.6)/0.2));
-          g.save(); g.globalAlpha=0.9*a; g.strokeStyle="rgba(220,242,90,.9)"; g.lineWidth=1.4; g.setLineDash([3,4]); g.beginPath(); FO.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)); g.closePath(); g.stroke(); g.setLineDash([]); g.restore();
-          if(q){ g.fillStyle="rgba(220,242,90,.95)"; const nq=Math.floor(48*Math.min(1,d*4)); for(let i=17;i<Math.min(nq,48);i++){ g.beginPath(); g.arc(q[i].x,q[i].y,1.7,0,Math.PI*2); g.fill(); } }
-          P.forEach(p=>{ if(p.y>scanY) return; const fresh=scanY-p.y<14&&d<0.55; g.fillStyle=fresh?LM:`rgba(255,255,255,${0.78*fade})`; g.beginPath(); g.arc(p.x,p.y,fresh?1.9:1.35,0,Math.PI*2); g.fill(); }); }
-        if(d<0.55){ g.save(); g.shadowColor=LM; g.shadowBlur=10; g.fillStyle=LM; g.fillRect(fL.x-14,scanY,(fR.x-fL.x)+28,1.5); g.restore(); }
-        // zone read-outs: small tags in the margins, a hairline to a 2px point in the zone
-        const slots=[[12,Zs[0].c.y-34],[12,Zs[1].c.y-4],[FW-144,Zs[2].c.y-4],[FW-144,Zs[0].c.y-34],[12,Zs[4].c.y+26]];
-        Zs.forEach((z,j)=>{ const zz=Math.max(0,Math.min(1,(d-(0.34+j*0.07))/0.10)); if(!zz) return; const [x,y]=slots[j], w=132, h=40, left=x<FW/2;
-          g.globalAlpha=zz; g.strokeStyle="rgba(255,255,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(left?x+w:x,y+h/2); g.lineTo(z.c.x,z.c.y); g.stroke(); g.fillStyle=LM; g.beginPath(); g.arc(z.c.x,z.c.y,2.4,0,Math.PI*2); g.fill();
-          g.fillStyle="rgba(255,255,255,.96)"; roundRect(g,x,y,w,h,9); g.fill(); g.fillStyle=`rgb(${z.m.join(",")})`; roundRect(g,x+7,y+7,26,26,6); g.fill();
-          g.fillStyle="#6A6862"; g.font="500 11px 'IBM Plex Mono', monospace"; g.fillText(`${z.n} · ${z.cnt}`,x+41,y+16); g.fillStyle="#161614"; g.font="500 15px 'IBM Plex Mono', monospace"; g.fillText(z.hex,x+41,y+33); g.globalAlpha=1; });
-        if(e>0){ const ee=ease(e), x0=18, w=FW-36, h=216, y0=FH-18-h+(1-ee)*24, lab=toLab(res.skin), hx="#"+res.skin.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase(), SK=`rgb(${res.skin.map(Math.round).join(",")})`;
+      else { // 2 — the engine: the cleaned face is read pixel by pixel (8px cells over bare skin only), grouped into 14 zones, then summarised
+        const DK=window.KBSTYLE==="dark", INK="#161614", MUTE=DK?"rgba(255,255,255,.62)":"#6A6862";
+        if(!kb.C){ // cells: skin only — eyes, brows, lips and nostrils are cut out
+          const S=8, mc=kb.m.getContext("2d",{willReadFrequently:true}), ma=mc.getImageData(0,0,FW,FH).data, cd=(CL||photo).getContext("2d",{willReadFrequently:true}).getImageData(0,0,FW,FH).data;
+          const sc=document.createElement("canvas").getContext("2d"), ex=new Path2D(), poly=(ids,f=1,dy=0)=>{ if(!q) return; const cx=ids.reduce((s,i)=>s+q[i].x,0)/ids.length, cy=ids.reduce((s,i)=>s+q[i].y,0)/ids.length; ids.forEach((i,n)=>{ const x=cx+(q[i].x-cx)*f, y=cy+(q[i].y-cy)*f+dy; n?ex.lineTo(x,y):ex.moveTo(x,y); }); ex.closePath(); };
+          poly([36,37,38,39,40,41],1.9); poly([42,43,44,45,46,47],1.9); poly([17,18,19,20,21],1.5,3); poly([22,23,24,25,26],1.5,3); poly([48,49,50,51,52,53,54,55,56,57,58,59],1.25); poly([31,32,33,34,35,30],1.5,2);
+          const zc=q?[["FOREHEAD L",{x:(q[19].x+q[21].x)/2-10,y:q[19].y-34}],["FOREHEAD C",{x:q[27].x,y:(q[21].y+q[22].y)/2-40}],["FOREHEAD R",{x:(q[22].x+q[24].x)/2+10,y:q[24].y-34}],["GLABELLA",{x:q[27].x,y:q[27].y-4}],
+            ["UNDER-EYE L",{x:(q[40].x+q[41].x)/2,y:q[41].y+26}],["UNDER-EYE R",{x:(q[46].x+q[47].x)/2,y:q[46].y+26}],["NOSE BRIDGE",{x:q[28].x,y:q[29].y}],["CHEEK L",{x:q[31].x-46,y:q[30].y+12}],["CHEEK R",{x:q[35].x+46,y:q[30].y+12}],
+            ["OUTER CHEEK L",{x:(q[2].x+q[3].x)/2+18,y:q[2].y}],["OUTER CHEEK R",{x:(q[13].x+q[14].x)/2-18,y:q[14].y}],["JAW L",{x:q[5].x+16,y:q[5].y-6}],["JAW R",{x:q[11].x-16,y:q[11].y-6}],["CHIN",{x:q[8].x,y:(q[8].y+q[57].y)/2+4}]]:samples.map(s=>[s.n,s]);
+          const C=[]; for(let y=Math.round(fcy-face.h*0.9); y<fcy+face.h*0.8; y+=S) for(let x=Math.round(fcx-face.w*1.1); x<fcx+face.w*1.1; x+=S){
+            const ok=(px,py)=>ma[((py|0)*FW+(px|0))*4+3]>210; if(!ok(x+S/2,y+S/2)||!ok(x+1,y+1)||!ok(x+S-1,y+1)||!ok(x+1,y+S-1)||!ok(x+S-1,y+S-1)) continue; if(sc.isPointInPath(ex,x+S/2,y+S/2)) continue;
+            let r=0,gg=0,bb=0; for(let yy=y;yy<y+S;yy++) for(let xx=x;xx<x+S;xx++){ const i=(yy*FW+xx)*4; r+=cd[i]; gg+=cd[i+1]; bb+=cd[i+2]; } const n=S*S;
+            let z=0,bd=1e9; zc.forEach(([_,c],j)=>{ const dd=Math.hypot(x+S/2-c.x,(y+S/2-c.y)*1.15); if(dd<bd){bd=dd;z=j;} }); C.push({x,y,c:[r/n,gg/n,bb/n].map(Math.round),z}); }
+          const key=new Map(C.map(c=>[c.x+","+c.y,c.z]));
+          kb.C=C; kb.S=S; kb.key=key; kb.ZM=zc.map((_,j)=>{ const ps=C.filter(p=>p.z===j); return ps.length?[0,1,2].map(t=>Math.round(ps.reduce((s,p)=>s+p.c[t],0)/ps.length)):null; }); kb.ZC=zc.map(([n,c],j)=>{ const ps=C.filter(p=>p.z===j), m=[0,1,2].map(t=>Math.round(ps.reduce((s,p)=>s+p.c[t],0)/Math.max(1,ps.length))); const cx=ps.reduce((s,p)=>s+p.x,0)/Math.max(1,ps.length)+S/2, cy=ps.reduce((s,p)=>s+p.y,0)/Math.max(1,ps.length)+S/2; return {n,m,cnt:ps.length,x:cx,y:cy,hex:"#"+m.map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase()}; }).filter(z=>z.cnt>3);
+          kb.top=Math.min(...C.map(c=>c.y)); kb.bot=Math.max(...C.map(c=>c.y))+S; }
+        const C=kb.C, S=kb.S, ZC=kb.ZC, a=Math.min(1,d*6), run=Math.min(1,d/0.55), scanY=kb.top-6+(kb.bot-kb.top+12)*Math.min(1,d/0.5), shown=C.filter(p=>p.y<=scanY).length;
+        const mosaic=1-0.62*Math.max(0,Math.min(1,(d-0.62)/0.16)), zones=Math.max(0,Math.min(1,(d-0.5)/0.12));
+        // pixel cells, each painted with the colour it measured; the gap between them lets the face show through
+        { const GAP=DK?"rgba(22,22,20,.5)":"rgba(255,255,255,.75)";
+          C.forEach((p,i)=>{ if(p.y>scanY) return; const fresh=scanY-p.y<S*2&&d<0.5, zc=kb.ZM[p.z]; g.globalAlpha=mosaic*0.95; g.fillStyle=GAP; g.fillRect(p.x,p.y,S,S);
+            const c=zc&&zones>0?p.c.map((v,t)=>Math.round(v+(zc[t]-v)*zones)):p.c; g.globalAlpha=mosaic; g.fillStyle=fresh?LM:`rgb(${c.join(",")})`; g.fillRect(p.x+1,p.y+1,S-1.6,S-1.6); }); g.globalAlpha=1; }
+        if(d<0.5){ g.save(); g.shadowColor=LM; g.shadowBlur=10; g.fillStyle=LM; g.fillRect(fL.x-16,scanY,(fR.x-fL.x)+32,1.5); g.restore(); }
+        // zone borders: a hairline wherever two neighbouring cells belong to different zones
+        if(zones>0){ g.save(); g.font="600 10px 'IBM Plex Mono', monospace"; g.textAlign="center"; g.textBaseline="middle";
+          ZC.forEach((z,j)=>{ const zz=Math.max(0,Math.min(1,(d-(0.52+j*0.012))/0.06)); if(!zz) return; g.globalAlpha=zones*zz; g.fillStyle=DK?"rgba(22,22,20,.82)":"rgba(255,255,255,.92)"; roundRect(g,z.x-11,z.y-8,22,16,5); g.fill(); g.fillStyle=DK?LM:INK; g.fillText(String(j+1).padStart(2,"0"),z.x,z.y+0.5); });
+          g.textAlign="left"; g.textBaseline="alphabetic"; g.restore(); }
+        // header: one floating pill instead of a black banner
+        { const t1="K-BEAUTY SKIN ENGINE", px=shown*S*S, t2=run<1?`${px.toLocaleString("en-US")} px  ·  ${Math.round(run*100)}%`:`${(C.length*S*S).toLocaleString("en-US")} px  ·  ${ZC.length} zones`;
+          g.save(); g.globalAlpha=a; g.font="700 13px Outfit, Arial"; try{ g.letterSpacing="1.6px"; }catch(_){} const w1=g.measureText(t1).width; try{ g.letterSpacing="0px"; }catch(_){} g.font="500 12px 'IBM Plex Mono', monospace"; const w2=g.measureText(t2).width, W=26+w1+18+w2+16, X=18, Y=18, H=34;
+          g.shadowColor="rgba(0,0,0,.12)"; g.shadowBlur=14; g.shadowOffsetY=3; g.fillStyle=DK?"rgba(22,22,20,.82)":"rgba(255,255,255,.94)"; roundRect(g,X,Y,W,H,10); g.fill(); g.shadowColor="transparent";
+          g.fillStyle=LM; g.beginPath(); g.arc(X+15,Y+H/2,4,0,Math.PI*2); g.fill(); if(run<1){ g.strokeStyle="rgba(220,242,90,.5)"; g.lineWidth=2; g.beginPath(); g.arc(X+15,Y+H/2,4+4*((performance.now()/600)%1),0,Math.PI*2); g.stroke(); }
+          g.fillStyle=DK?"#fff":INK; g.font="700 13px Outfit, Arial"; try{ g.letterSpacing="1.6px"; }catch(_){} g.fillText(t1,X+26,Y+22); try{ g.letterSpacing="0px"; }catch(_){}
+          g.fillStyle=MUTE; g.font="500 12px 'IBM Plex Mono', monospace"; g.fillText(t2,X+26+w1+18,Y+21.5);
+          g.fillStyle=DK?"rgba(255,255,255,.14)":"rgba(22,22,20,.08)"; g.fillRect(X+10,Y+H-3,W-20,2); g.fillStyle=LM; g.fillRect(X+10,Y+H-3,(W-20)*run,2); g.restore(); }
+        if(e>0){ const ee=ease(e), x0=16, w=FW-32, h=236, y0=FH-16-h+(1-ee)*24, lab=toLab(res.skin), hx="#"+res.skin.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase(), SK=`rgb(${res.skin.map(Math.round).join(",")})`;
           const L=lab[0], sh=L>=75?["13","Fair"]:L>=72?["17","Light"]:L>=69?["21","Light"]:L>=65?["23","Medium"]:L>=61?["25","Medium"]:L>=55?["27","Tan"]:["29+","Deep"];
-          const mono=(t,x,y,sz=12,c="#6A6862",al="left")=>{ g.textAlign=al; g.fillStyle=c; g.font=`500 ${sz}px 'IBM Plex Mono', monospace`; g.fillText(t,x,y); g.textAlign="left"; };
-          g.globalAlpha=ee; g.fillStyle="rgba(255,255,255,.97)"; roundRect(g,x0,y0,w,h,18); g.fill();
-          // 1 — the colour itself
-          g.fillStyle=SK; roundRect(g,x0+16,y0+14,44,44,10); g.fill(); g.strokeStyle="rgba(22,22,20,.18)"; g.lineWidth=1; roundRect(g,x0+16,y0+14,44,44,10); g.stroke();
-          mono(SWP?"TRUE SKIN TONE · REFLECTION-FREE":"SKIN TONE",x0+72,y0+30); g.fillStyle="#161614"; g.font="600 24px Outfit, Arial"; g.fillText(hx,x0+72,y0+55);
-          mono("K-BEAUTY SHADE",x0+w-16,y0+30,12,"#6A6862","right"); g.textAlign="right"; g.fillStyle="#161614"; g.font="700 22px Outfit, Arial"; g.fillText(`No.${sh[0]} · ${sh[1]}`,x0+w-16,y0+55); g.textAlign="left";
-          g.strokeStyle="#E6E3DC"; g.lineWidth=1; g.beginPath(); g.moveTo(x0+16,y0+70); g.lineTo(x0+w-16,y0+70); g.stroke();
-          // 2 — the three readings behind it (CIELAB), each on a thin bar
-          [["BRIGHTNESS","L*",L,0,100,"#3B3A36","#F4EFEA"],["REDNESS","a*",lab[1],0,30,"#F1E6E2","#C9686E"],["YELLOWNESS","b*",lab[2],0,40,"#F1EEE4","#D3A541"]].forEach(([n,u,v,lo,hi,c0,c1],i)=>{
-            const yy=y0+92+i*24, bx=x0+150, bw=w-150-86, t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*ee;
-            mono(n,x0+16,yy+4,12); const gr=g.createLinearGradient(bx,0,bx+bw,0); gr.addColorStop(0,c0); gr.addColorStop(1,c1); g.fillStyle=gr; roundRect(g,bx,yy-3,bw,6,3); g.fill();
-            g.fillStyle="#161614"; g.fillRect(bx+bw*t-1,yy-7,2,14); mono(`${u} ${v.toFixed(1)}`,x0+w-16,yy+4,13,"#161614","right"); });
-          g.strokeStyle="#E6E3DC"; g.beginPath(); g.moveTo(x0+16,y0+158); g.lineTo(x0+w-16,y0+158); g.stroke();
-          // 3 — undertone
-          mono("TRUE UNDERTONE",x0+16,y0+180,12); g.textAlign="right"; g.fillStyle="#161614"; g.font="700 18px Outfit, Arial"; g.fillText(res.undertone.charAt(0).toUpperCase()+res.undertone.slice(1),x0+w-16,y0+182); g.textAlign="left";
-          const bx0=x0+150, bx1=x0+w-110, by=y0+196, gr=g.createLinearGradient(bx0,0,bx1,0); gr.addColorStop(0,"#E8B4BF"); gr.addColorStop(.5,"#E9CDB8"); gr.addColorStop(1,"#E5BE7E"); g.fillStyle=gr; roundRect(g,bx0,by-3,bx1-bx0,6,3); g.fill();
-          const mx=bx0+(bx1-bx0)*(0.5+(warmT-0.5)*ee); g.fillStyle="#161614"; g.fillRect(mx-1,by-7,2,14);
-          mono("COOL",bx0,by-10,10); mono("NEUTRAL",(bx0+bx1)/2,by-10,10,"#6A6862","center"); mono("WARM",bx1,by-10,10,"#6A6862","right"); g.globalAlpha=1; } }
+          const mono=(t,x,y,sz=11,c="#8A877F",al="left")=>{ g.textAlign=al; g.fillStyle=c; g.font=`500 ${sz}px 'IBM Plex Mono', monospace`; try{ g.letterSpacing=".6px"; }catch(_){} g.fillText(t,x,y); try{ g.letterSpacing="0px"; }catch(_){} g.textAlign="left"; };
+          g.save(); g.globalAlpha=ee; g.shadowColor="rgba(0,0,0,.18)"; g.shadowBlur=24; g.shadowOffsetY=6; g.fillStyle="#fff"; roundRect(g,x0,y0,w,h,18); g.fill(); g.restore(); g.globalAlpha=ee;
+          // 1 — the reading
+          g.fillStyle=SK; roundRect(g,x0+18,y0+18,46,46,12); g.fill();
+          mono("TRUE SKIN TONE",x0+78,y0+32); g.fillStyle=INK; g.font="600 25px Outfit, Arial"; g.fillText(hx,x0+78,y0+59);
+          mono("K-BEAUTY SHADE",x0+w-18,y0+32,11,"#8A877F","right"); g.textAlign="right"; g.fillStyle=INK; g.font="600 25px Outfit, Arial"; g.fillText(`No.${sh[0]}`,x0+w-18-g.measureText(" "+sh[1]).width*0,y0+59); g.textAlign="left";
+          { g.font="500 13px Outfit, Arial"; const tw=g.measureText(sh[1]).width; g.font="600 25px Outfit, Arial"; const nw=g.measureText(`No.${sh[0]}`).width; g.fillStyle="#8A877F"; g.font="500 14px Outfit, Arial"; g.textAlign="right"; g.fillText(sh[1],x0+w-18-nw-8,y0+58); g.textAlign="left"; }
+          // 2 — the zone map as a strip
+          const n=ZC.length, gap=4, cw=(w-36-gap*(n-1))/n, zy=y0+84; mono(`${n}-ZONE MAP  ·  ${(C.length*S*S).toLocaleString("en-US")} PX`,x0+18,zy);
+          ZC.forEach((z,j)=>{ const x=x0+18+j*(cw+gap), k2=Math.max(0,Math.min(1,ee*1.4-j*0.03)); g.globalAlpha=ee*k2; g.fillStyle=`rgb(${z.m.join(",")})`; roundRect(g,x,zy+10,cw,24,5); g.fill(); mono(String(j+1).padStart(2,"0"),x+cw/2,zy+48,9,"#A3A19A","center"); }); g.globalAlpha=ee;
+          g.fillStyle="#EEECE8"; g.fillRect(x0+18,y0+148,w-36,1);
+          // 3 — three readings side by side
+          const cols=[["BRIGHTNESS","L*",L,0,100,"#3B3A36","#F4EFEA"],["REDNESS","a*",lab[1],0,30,"#F1E6E2","#C9686E"],["YELLOWNESS","b*",lab[2],0,40,"#F1EEE4","#D3A541"]], colW=(w-36-2*20)/3;
+          cols.forEach(([nm,u,v,lo,hi,c0,c1],i)=>{ const x=x0+18+i*(colW+20), t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*ee; mono(nm,x,y0+170); g.fillStyle=INK; g.font="600 18px Outfit, Arial"; g.fillText(v.toFixed(1),x,y0+193); mono(u,x+g.measureText(v.toFixed(1)).width+6,y0+193,11,"#A3A19A");
+            const gr=g.createLinearGradient(x,0,x+colW,0); gr.addColorStop(0,c0); gr.addColorStop(1,c1); g.fillStyle=gr; roundRect(g,x,y0+202,colW,4,2); g.fill(); g.fillStyle=INK; g.fillRect(x+colW*t-1,y0+198,2,12); });
+          // 4 — undertone, one line
+          { const by=y0+222, bx0=x0+130, bx1=x0+w-90; mono("UNDERTONE",x0+18,by+4); const gr=g.createLinearGradient(bx0,0,bx1,0); gr.addColorStop(0,"#E8B4BF"); gr.addColorStop(.5,"#E9CDB8"); gr.addColorStop(1,"#E5BE7E"); g.fillStyle=gr; roundRect(g,bx0,by-2,bx1-bx0,4,2); g.fill();
+            const mx=bx0+(bx1-bx0)*(0.5+(warmT-0.5)*ee); g.fillStyle=INK; g.fillRect(mx-1,by-6,2,12); g.textAlign="right"; g.font="600 15px Outfit, Arial"; g.fillText(res.undertone.charAt(0).toUpperCase()+res.undertone.slice(1),x0+w-18,by+5); g.textAlign="left"; }
+          g.globalAlpha=1; } }
       return k>=0.05&&k<0.36 ? "Removing hijab reflection" : k>=0.40 ? "K-beauty skin analysis" : "Reading your skin tone";
     }
     // face shape: the face area is outlined first, then measured
@@ -1675,7 +1693,7 @@ html.loopmode .slotanim .sclip img{animation:printonce 1.7s cubic-bezier(.3,.7,.
   if(!ON && !KIOSK) return;
   const SERVICE = !!window.SERVICE;   // the web try-on service: the kiosk's screens, but every look is composed live (no prepared photos) and no idle reset
   if(KIOSK){
-    window.LOOPSHOT={}; if(!SERVICE) for(let i=1;i<=5;i++) LOOPSHOT["bw-02-"+i]="img/loop-bw-02-"+i+".jpg";
+    window.LOOPSHOT={}; ["bw-01","bw-02","bw-03","bw-04","bw-05","sw-01","sw-02","sw-03","sw-04","sw-05"].forEach(k=>{ for(let i=1;i<=5;i++) LOOPSHOT[k+"-"+i]="img/loop-"+k+"-"+i+".jpg"; });
     document.documentElement.classList.add("kiosk");
     if(!SERVICE){ let idle=Date.now(); ["pointerdown","keydown","touchstart"].forEach(e=>addEventListener(e,()=>{ idle=Date.now(); },{passive:true,capture:true}));
     setInterval(()=>{ if(screen!=="intro" && Date.now()-idle>90000) location.reload(); },5000); }
@@ -1711,7 +1729,7 @@ html.loopmode .slotanim .sclip img{animation:printonce 1.7s cubic-bezier(.3,.7,.
   if(ON) document.documentElement.classList.add("loopmode");
   if(ON){ window.FADE_NAV=380; window.INTRO_SEQ=[[30,"s1"],[900,"s2"],[1250,"s3"],[1850,"s4"],[2100,"s5"],[2300,"s6"]]; window.SCAN_D=[[700,1000],[2200],[2200]]; // demo loop: opening and scans play faster
   try{ startCam=function(){}; }catch(e){} }
-  window.LOOPSHOT={}; if(!SERVICE) for(let i=1;i<=5;i++) LOOPSHOT["bw-02-"+i]="img/loop-bw-02-"+i+".jpg";
+  window.LOOPSHOT={}; ["bw-01","bw-02","bw-03","bw-04","bw-05","sw-01","sw-02","sw-03","sw-04","sw-05"].forEach(k=>{ for(let i=1;i<=5;i++) LOOPSHOT[k+"-"+i]="img/loop-"+k+"-"+i+".jpg"; });
   // the demo runs on its own prepared model, start to finish
   window.LOOPMODEL={src:"img/loop-model.jpg",head:[86,221,583],fit:{"T":{"s":0.7678012601836263,"r":-0.0030185854574687077,"x":322.05333695271577,"y":404.7259014923811},"M":{"forehead":241.3693574361191,"cheek":293.6475468851546,"jaw":239.32987918117576,"chinW":151.83560971647756,"length":432.0145126891623,"lw":1.4712008231355085,"jawR":0.8150242755979077,"foreR":0.821969602662877,"chinR":0.5170675230461244},"pts":[{"x":247.28,"y":338.79},{"x":250.44,"y":380.07},{"x":257.77,"y":419.69},{"x":265.08,"y":453.01},{"x":277.35,"y":490.53},{"x":297.19,"y":519.72},{"x":320.89,"y":540.5},{"x":351.86,"y":561.7},{"x":397.36,"y":574.59},{"x":443.06,"y":561.61},{"x":472.72,"y":541.59},{"x":496.75,"y":522.74},{"x":516.67,"y":493.06},{"x":530.61,"y":456.15},{"x":537.73,"y":421.05},{"x":544.08,"y":382.75},{"x":546.85,"y":342.04},{"x":277.36,"y":303.98},{"x":294.29,"y":290.08},{"x":317.4,"y":287.27},{"x":338.98,"y":290.88},{"x":358.47,"y":299.23},{"x":438.58,"y":298.48},{"x":457.29,"y":290.72},{"x":478.1,"y":285.89},{"x":502.41,"y":288.41},{"x":518.73,"y":302.63},{"x":398.65,"y":345.94},{"x":398.2,"y":373.96},{"x":398.18,"y":400.1},{"x":397.79,"y":423.38},{"x":374.69,"y":437.48},{"x":384.65,"y":441.47},{"x":397.88,"y":443.89},{"x":410.89,"y":440.39},{"x":421.47,"y":438.27},{"x":305.8,"y":337.72},{"x":319.11,"y":331},{"x":338.8,"y":331.49},{"x":356.57,"y":342.91},{"x":340.88,"y":349.42},{"x":320.02,"y":347.14},{"x":438.45,"y":343.44},{"x":456.32,"y":331.12},{"x":476.85,"y":330.5},{"x":489.92,"y":340.21},{"x":475.9,"y":348.79},{"x":455.07,"y":348.08},{"x":347.67,"y":484.08},{"x":364.95,"y":475.48},{"x":385.78,"y":469.55},{"x":397.29,"y":471.6},{"x":408.42,"y":468.6},{"x":430.56,"y":477.72},{"x":448.65,"y":485.92},{"x":429.96,"y":499.71},{"x":414.6,"y":508.43},{"x":396.73,"y":510.84},{"x":381.02,"y":508.49},{"x":364.56,"y":500.52},{"x":351.06,"y":484.52},{"x":381.84,"y":482.75},{"x":397.44,"y":483.22},{"x":412.08,"y":483.62},{"x":443.72,"y":485.14},{"x":412.73,"y":489.85},{"x":397.45,"y":491.13},{"x":382.39,"y":490.25}]}};
   if(SERVICE) LOOPMODEL.src="img/loop-model-edge.jpg";   // service sample: burgundy hijab, its colour reflected on the edge of the face
