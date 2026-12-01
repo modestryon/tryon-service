@@ -10,7 +10,7 @@
   var bid = LS("mo_bid"); if(!bid){ bid = uid(); LS("mo_bid", bid); }
   // environment: real results are "prod"; anything opened with ?mo_env=test (or on a local machine) is kept apart
   var env = q.get("mo_env") || SS("mo_env") || (/^(localhost|127\.|\[::1\])/.test(location.hostname) && !window.MO_FORCE_PROD ? "test" : "prod"); SS("mo_env", env);
-  var src = q.get("src") || SS("mo_src") || (window.KIOSK ? "popup" : (SITE==="tryon" ? "direct" : "shop"));
+  var src = q.get("src") || SS("mo_src") || (window.KIOSK && !window.SERVICE ? "popup" : (SITE==="tryon" ? "direct" : "shop"));
   function load(){ try{ return JSON.parse(LS("mo_x")||"null"); }catch(e){ return null; } }
   function save(x){ x.t = Date.now(); LS("mo_x", JSON.stringify(x)); return x; }
   var X = null;
