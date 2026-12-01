@@ -1400,14 +1400,13 @@ function playScan(photo,res,part=1){
       base(0);
       // 1 — the sweep: everything above the line is the corrected photo; the scarf's tint lifts off the skin as the line passes
       if(CL && b>0){ if(b>=1){ if(!kb.sw){ pc.drawImage(CL,0,0); kb.sw=1; if(window.KBCLEANIMG) st.photo=window.KBCLEANIMG; } g.drawImage(CL,0,0); }
-        else { g.save(); g.beginPath(); g.rect(0,0,FW,sy); g.clip(); g.drawImage(CL,0,0); g.restore();
-          const gr=g.createLinearGradient(0,sy-90,0,sy); gr.addColorStop(0,"rgba(220,242,90,0)"); gr.addColorStop(1,"rgba(220,242,90,.34)"); g.fillStyle=gr; g.fillRect(0,sy-90,FW,90);
-          kb.E.forEach(p=>{ const age=(sy-p.y)/110; if(age<=0||age>=1) return; const rr=Math.abs(p.r), a=1-age; g.fillStyle=`rgba(176,42,85,${0.9*a})`; g.beginPath(); g.arc(p.x+p.dir*age*(26+rr*30), p.y-age*(30+rr*40), 1.6+3.2*a*(0.5+rr), 0, Math.PI*2); g.fill(); });
-          g.save(); g.shadowColor=LM; g.shadowBlur=24; g.fillStyle=LM; g.fillRect(0,sy-3,FW,6); g.restore();
-          kb.E.forEach(p=>{ if(Math.abs(p.y-sy)<5){ g.fillStyle="#fff"; g.beginPath(); g.arc(p.x,sy,5,0,Math.PI*2); g.fill(); } });
-          pill(FW-18,Math.max(40,Math.min(FH-40,sy-28)),"AFTER",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10,bg:LM}); pill(FW-18,Math.max(74,Math.min(FH-10,sy+28)),"BEFORE",{font:"600 15px 'IBM Plex Mono', monospace",align:"right",h:30,pad:10}); } }
+        else { const sx=-4+(FW+8)*b;   // a handle travels left to right once; everything it has passed is the corrected photo
+          g.save(); g.beginPath(); g.rect(0,0,sx,FH); g.clip(); g.drawImage(CL,0,0); g.restore();
+          const gr=g.createLinearGradient(sx-80,0,sx,0); gr.addColorStop(0,"rgba(255,255,255,0)"); gr.addColorStop(1,"rgba(255,255,255,.12)"); g.fillStyle=gr; g.fillRect(sx-80,0,80,FH);
+          g.fillStyle="#fff"; g.fillRect(sx-1.5,0,3,FH); g.save(); g.shadowColor="rgba(0,0,0,.18)"; g.shadowBlur=8; g.beginPath(); g.arc(sx,FH*0.5,22,0,Math.PI*2); g.fill(); g.restore();
+          g.fillStyle="#161614"; g.font="600 22px Outfit, Arial"; g.textAlign="center"; g.textBaseline="middle"; g.fillText("\u203A",sx,FH*0.5-1); g.textAlign="left"; g.textBaseline="alphabetic"; } }
       if(c>0){ lg.globalCompositeOperation="source-over"; lg.clearRect(0,0,FW,FH); lg.fillStyle=window.KBSTYLE==="dark"?`rgba(24,24,20,${0.6*c})`:`rgba(246,245,242,${0.72*c})`; lg.fillRect(0,0,FW,FH); lg.globalCompositeOperation="destination-out"; if(!kb.fo){ const fo=document.createElement("canvas"); fo.width=FW; fo.height=FH; const fg=fo.getContext("2d"); fg.filter="blur(6px)"; fg.beginPath(); FO.forEach((p,i)=>{ const x=fcx+(p.x-fcx)*1.03, y=fcy+(p.y-fcy)*1.03; i?fg.lineTo(x,y):fg.moveTo(x,y); }); fg.closePath(); fg.fill(); kb.fo=fo; } lg.drawImage(kb.fo,0,0); g.drawImage(kb.l,0,0); }
-      if(d<=0){ if(b>0&&SWP) pill(18,38,b<1?`Removing hijab reflection  ${Math.round(b*100)}%`:"Hijab reflection removed",{font:"600 20px Outfit, Arial",align:"left",h:44,pad:16,bg:b>=1?LM:"rgba(255,255,255,.96)"}); }
+      if(d<=0){ if(b>0&&SWP) pill(18,38,b<1?"Removing hijab reflection and shadow":"Reflection and shadow removed",{font:"600 20px Outfit, Arial",align:"left",h:44,pad:16,bg:b>=1?LM:"rgba(255,255,255,.96)"}); }
       else { // 2 — the engine: the cleaned face is read pixel by pixel (8px cells over bare skin only), grouped into 14 zones, then summarised
         const DK=window.KBSTYLE==="dark", INK="#161614", MUTE=DK?"rgba(255,255,255,.62)":"#6A6862";
         if(!kb.C){ // cells: skin only — eyes, brows, lips and nostrils are cut out
@@ -1432,7 +1431,7 @@ function playScan(photo,res,part=1){
             const c=zc&&zones>0?p.c.map((v,t)=>Math.round(v+(zc[t]-v)*zones)):p.c; g.globalAlpha=mosaic; g.fillStyle=fresh?LM:`rgb(${c.join(",")})`; g.fillRect(p.x+1,p.y+1,S-1.6,S-1.6); }); g.globalAlpha=1; }
         if(d<0.5){ g.save(); g.shadowColor=LM; g.shadowBlur=10; g.fillStyle=LM; g.fillRect(fL.x-16,scanY,(fR.x-fL.x)+32,1.5); g.restore(); }
         // zone borders: a hairline wherever two neighbouring cells belong to different zones
-        if(zones>0){ g.save(); g.font="600 10px 'IBM Plex Mono', monospace"; g.textAlign="center"; g.textBaseline="middle";
+        if(zones>0&&window.KBNUM){ g.save(); g.font="600 10px 'IBM Plex Mono', monospace"; g.textAlign="center"; g.textBaseline="middle";
           ZC.forEach((z,j)=>{ const zz=Math.max(0,Math.min(1,(d-(0.52+j*0.012))/0.06)); if(!zz) return; g.globalAlpha=zones*zz; g.fillStyle=DK?"rgba(22,22,20,.82)":"rgba(255,255,255,.92)"; roundRect(g,z.x-11,z.y-8,22,16,5); g.fill(); g.fillStyle=DK?LM:INK; g.fillText(String(j+1).padStart(2,"0"),z.x,z.y+0.5); });
           g.textAlign="left"; g.textBaseline="alphabetic"; g.restore(); }
         // header: one floating pill instead of a black banner
